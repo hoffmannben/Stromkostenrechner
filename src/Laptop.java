@@ -1,10 +1,16 @@
 public class Laptop {
-    private double laufzeit;
-    private double kwh;
+    public static final double STANDARD_WATT = 170;
 
-    public Laptop(double laufzeit, double kwh) {
+    private double laufzeit;
+    private double watt;
+
+    public Laptop(double laufzeit, double watt) {
         this.laufzeit = laufzeit;
-        this.kwh = 170;
+        this.watt = watt;
+    }
+
+    public Laptop(double laufzeit) {
+        this(laufzeit, STANDARD_WATT);
     }
 
     public double getLaufzeit() {
@@ -13,10 +19,10 @@ public class Laptop {
     public void setLaufzeit(double laufzeit) {
         this.laufzeit = laufzeit;
     }
-    public double getKwh() {
-        return kwh;
+    public double getWatt() {
+        return watt;
     }
-    public void setKwh(double kwh) {
-        this.kwh = kwh;
+    public void setWatt(double watt) {
+        this.watt = watt;
     }
 }

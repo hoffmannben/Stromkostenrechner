@@ -1,0 +1,296 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Stromkosten</title>
+<style>
+  :root {
+    --bg: #f6f7f9; --card: #ffffff; --text: #1d2330; --muted: #667085; --border: #e3e6eb;
+    --accent: #2563eb; --accent-text: #ffffff; --danger: #c2410c; --ok: #15803d; --input: #ffffff;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #12151b; --card: #1b2029; --text: #e6e9ef; --muted: #98a2b3; --border: #2c3340;
+      --accent: #5b8def; --accent-text: #0b1020; --danger: #f08a5d; --ok: #4ade80; --input: #141820;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+         font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  main { max-width: 960px; margin: 0 auto; padding: 24px 16px 48px; }
+  h1 { font-size: 24px; margin: 0; }
+  h2 { font-size: 17px; margin: 32px 0 12px; }
+  .kopf { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px; }
+  .werte { color: var(--muted); font-size: 13px; }
+  .nav { display: flex; align-items: center; gap: 8px; margin: 24px 0 16px; }
+  .nav .titel { font-size: 20px; font-weight: 600; min-width: 170px; text-align: center; }
+  button { font: inherit; border: 1px solid var(--border); background: var(--card); color: var(--text);
+           border-radius: 8px; padding: 6px 12px; cursor: pointer; }
+  button:hover { border-color: var(--accent); }
+  button.primaer { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
+  button.primaer:disabled { opacity: .4; cursor: default; }
+  button.loeschen { color: var(--danger); border-color: transparent; background: none; padding: 6px 4px; }
+  .kacheln { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; }
+  .kachel { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px; }
+  .kachel .label { color: var(--muted); font-size: 13px; }
+  .kachel .zahl { font-size: 24px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .wochen { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; margin-top: 16px; }
+  .woche { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px;
+           display: flex; flex-direction: column; gap: 10px; }
+  .woche.leer { border-style: dashed; }
+  .woche .oben { display: flex; justify-content: space-between; align-items: baseline; }
+  .woche .name { font-weight: 600; }
+  .woche .tage { color: var(--muted); font-size: 13px; }
+  label.feld { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  input[type=number] { width: 90px; padding: 6px 8px; border: 1px solid var(--border); border-radius: 8px;
+                       background: var(--input); color: var(--text); font: inherit; text-align: right; }
+  input[type=number]:disabled { opacity: .4; }
+  input[type=checkbox] { width: 18px; height: 18px; accent-color: var(--accent); }
+  .woche .unten { display: flex; justify-content: space-between; align-items: center; border-top: 1px solid var(--border);
+                  padding-top: 10px; }
+  .woche .kosten { font-weight: 600; font-variant-numeric: tabular-nums; }
+  .status { font-size: 13px; color: var(--ok); min-height: 18px; }
+  table { width: 100%; border-collapse: collapse; background: var(--card); border: 1px solid var(--border);
+          border-radius: 12px; overflow: hidden; }
+  th, td { padding: 10px 14px; text-align: right; border-bottom: 1px solid var(--border); font-variant-numeric: tabular-nums; }
+  th:first-child, td:first-child { text-align: left; }
+  th { color: var(--muted); font-weight: 500; font-size: 13px; }
+  tr.klickbar { cursor: pointer; }
+  tr.klickbar:hover td { background: color-mix(in srgb, var(--accent) 8%, transparent); }
+  tfoot td { font-weight: 600; border-bottom: none; }
+  .tabelle { overflow-x: auto; }
+  .fehler { color: var(--danger); }
+</style>
+</head>
+<body>
+<main>
+  <div class="kopf">
+    <h1>Stromkosten</h1>
+    <div class="werte" id="werte"></div>
+  </div>
+
+  <div class="nav">
+    <button id="zurueck" aria-label="Vorheriger Monat">‹</button>
+    <div class="titel" id="monatTitel"></div>
+    <button id="vor" aria-label="Nächster Monat">›</button>
+    <button id="heute">Heute</button>
+  </div>
+
+  <div class="kacheln">
+    <div class="kachel"><div class="label">Kosten im Monat</div><div class="zahl" id="kKosten">–</div></div>
+    <div class="kachel"><div class="label">Verbrauch</div><div class="zahl" id="kKwh">–</div></div>
+    <div class="kachel"><div class="label">Stunden am PC</div><div class="zahl" id="kStunden">–</div></div>
+  </div>
+
+  <div class="wochen" id="wochen"></div>
+  <div class="fehler" id="fehler"></div>
+
+  <h2>Alle Monate</h2>
+  <div class="tabelle">
+    <table>
+      <thead><tr><th>Monat</th><th>Wochen</th><th>PC-Std.</th><th>Monitor-Std.</th><th>kWh</th><th>Kosten</th></tr></thead>
+      <tbody id="alleMonate"></tbody>
+      <tfoot><tr><td>Gesamt</td><td></td><td id="gStunden"></td><td id="gMonitor"></td><td id="gKwh"></td><td id="gKosten"></td></tr></tfoot>
+    </table>
+  </div>
+</main>
+
+<script>
+const MONATE = ["Januar","Februar","März","April","Mai","Juni","Juli","August","September","Oktober","November","Dezember"];
+const euro = new Intl.NumberFormat("de-DE", { style: "currency", currency: "EUR" });
+const zahl = (n, d = 1) => n.toLocaleString("de-DE", { minimumFractionDigits: d, maximumFractionDigits: d });
+
+let daten = null;
+const jetzt = new Date();
+let auswahl = { monat: jetzt.getMonth() + 1, jahr: jetzt.getFullYear() };
+
+async function laden() {
+  const r = await fetch("/api/daten");
+  daten = await r.json();
+  zeichnen();
+}
+
+async function senden(pfad, werte) {
+  const r = await fetch(pfad, {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams(werte)
+  });
+  if (!r.ok) throw new Error(await r.text());
+  daten = await r.json();
+}
+
+function aktuellerMonat() {
+  return daten.monate.find(m => m.nummer === auswahl.monat && m.jahr === auswahl.jahr);
+}
+
+function kosten(pc, monitor) {
+  return (daten.laptopWatt * pc + daten.monitorWatt * monitor) / 1000 * daten.preis;
+}
+
+// Woche 1 = 1.–7., Woche 2 = 8.–14., ... Woche 5 = 29.–Monatsende
+function wochenDesMonats() {
+  const tage = new Date(auswahl.jahr, auswahl.monat, 0).getDate();
+  const liste = [];
+  for (let w = 1; w <= 5; w++) {
+    const von = (w - 1) * 7 + 1;
+    if (von > tage) break;
+    const bis = w === 5 ? tage : Math.min(von + 6, tage);
+    liste.push({ nummer: w, text: von === bis ? `${von}.` : `${von}.–${bis}.` });
+  }
+  return liste;
+}
+
+function zeichnen() {
+  document.getElementById("werte").textContent =
+    `PC ${daten.laptopWatt} W · Monitor ${daten.monitorWatt} W · ${euro.format(daten.preis)}/kWh`;
+  document.getElementById("monatTitel").textContent = `${MONATE[auswahl.monat - 1]} ${auswahl.jahr}`;
+
+  const monat = aktuellerMonat();
+  document.getElementById("kKosten").textContent = monat ? euro.format(monat.kosten) : euro.format(0);
+  document.getElementById("kKwh").textContent = `${zahl(monat ? monat.kwh : 0, 2)} kWh`;
+  document.getElementById("kStunden").textContent = `${zahl(monat ? monat.pcStunden : 0)} h`;
+
+  const container = document.getElementById("wochen");
+  container.innerHTML = "";
+  for (const w of wochenDesMonats()) {
+    const gespeichert = monat && monat.wochen.find(x => x.woche === w.nummer);
+    container.appendChild(wochenKarte(w, gespeichert));
+  }
+  tabelleZeichnen();
+}
+
+function wochenKarte(w, gespeichert) {
+  const karte = document.createElement("div");
+  karte.className = "woche" + (gespeichert ? "" : " leer");
+  karte.innerHTML = `
+    <div class="oben"><span class="name">Woche ${w.nummer}</span><span class="tage"></span></div>
+    <label class="feld">Stunden am PC <input type="number" class="pc" min="0" max="168" step="0.5" placeholder="0"></label>
+    <label class="feld"><span><input type="checkbox" class="mitMonitor"> Monitor benutzt</span>
+      <input type="number" class="monitor" min="0" max="168" step="0.5" placeholder="0"></label>
+    <div class="unten">
+      <span class="kosten"></span>
+      <span>
+        <button class="loeschen" hidden>Löschen</button>
+        <button class="primaer speichern" disabled>Speichern</button>
+      </span>
+    </div>
+    <div class="status"></div>`;
+  karte.querySelector(".tage").textContent = `${w.text} ${MONATE[auswahl.monat - 1].slice(0, 3)}`;
+
+  const pc = karte.querySelector(".pc");
+  const mitMonitor = karte.querySelector(".mitMonitor");
+  const monitor = karte.querySelector(".monitor");
+  const speichern = karte.querySelector(".speichern");
+  const loeschen = karte.querySelector(".loeschen");
+  const status = karte.querySelector(".status");
+  const kostenFeld = karte.querySelector(".kosten");
+
+  if (gespeichert) {
+    pc.value = gespeichert.pcStunden;
+    mitMonitor.checked = gespeichert.monitorStunden > 0;
+    monitor.value = gespeichert.monitorStunden > 0 ? gespeichert.monitorStunden : "";
+    loeschen.hidden = false;
+  }
+  monitor.disabled = !mitMonitor.checked;
+
+  const wert = feld => Math.max(0, parseFloat(String(feld.value).replace(",", ".")) || 0);
+  const aktualisieren = () => {
+    const m = mitMonitor.checked ? wert(monitor) : 0;
+    kostenFeld.textContent = euro.format(kosten(wert(pc), m));
+    const geaendert = !gespeichert
+      ? wert(pc) > 0
+      : wert(pc) !== gespeichert.pcStunden || m !== gespeichert.monitorStunden;
+    speichern.disabled = !geaendert;
+    status.textContent = "";
+  };
+
+  pc.addEventListener("input", () => {
+    if (mitMonitor.checked && monitor.dataset.automatisch === "1") monitor.value = pc.value;
+    aktualisieren();
+  });
+  mitMonitor.addEventListener("change", () => {
+    monitor.disabled = !mitMonitor.checked;
+    if (mitMonitor.checked && !monitor.value) {
+      monitor.value = pc.value;
+      monitor.dataset.automatisch = "1";
+    }
+    aktualisieren();
+  });
+  monitor.addEventListener("input", () => { monitor.dataset.automatisch = "0"; aktualisieren(); });
+  [pc, monitor].forEach(f => f.addEventListener("keydown", e => {
+    if (e.key === "Enter" && !speichern.disabled) speichern.click();
+  }));
+
+  speichern.addEventListener("click", async () => {
+    try {
+      await senden("/api/woche", {
+        monat: auswahl.monat, jahr: auswahl.jahr, woche: w.nummer,
+        pcStunden: wert(pc), monitorStunden: mitMonitor.checked ? wert(monitor) : 0
+      });
+      fehler("");
+      zeichnen();
+    } catch (e) { fehler(e.message); }
+  });
+  loeschen.addEventListener("click", async () => {
+    if (!confirm(`Woche ${w.nummer} wirklich löschen?`)) return;
+    try {
+      await senden("/api/woche/loeschen", { monat: auswahl.monat, jahr: auswahl.jahr, woche: w.nummer });
+      fehler("");
+      zeichnen();
+    } catch (e) { fehler(e.message); }
+  });
+
+  aktualisieren();
+  if (gespeichert) status.textContent = "gespeichert";
+  return karte;
+}
+
+function tabelleZeichnen() {
+  const body = document.getElementById("alleMonate");
+  body.innerHTML = "";
+  let summe = { pc: 0, monitor: 0, kwh: 0, kosten: 0 };
+  for (const m of daten.monate) {
+    const tr = document.createElement("tr");
+    tr.className = "klickbar";
+    const zellen = [`${m.monat} ${m.jahr}`, m.wochen.length, zahl(m.pcStunden), zahl(m.monitorStunden),
+                    zahl(m.kwh, 2), euro.format(m.kosten)];
+    for (const z of zellen) {
+      const td = document.createElement("td");
+      td.textContent = z;
+      tr.appendChild(td);
+    }
+    tr.addEventListener("click", () => { auswahl = { monat: m.nummer, jahr: m.jahr }; zeichnen(); window.scrollTo({ top: 0, behavior: "smooth" }); });
+    body.appendChild(tr);
+    summe.pc += m.pcStunden; summe.monitor += m.monitorStunden; summe.kwh += m.kwh; summe.kosten += m.kosten;
+  }
+  if (!daten.monate.length) {
+    body.innerHTML = '<tr><td colspan="6" style="text-align:left;color:var(--muted)">Noch keine Daten eingetragen.</td></tr>';
+  }
+  document.getElementById("gStunden").textContent = zahl(summe.pc);
+  document.getElementById("gMonitor").textContent = zahl(summe.monitor);
+  document.getElementById("gKwh").textContent = zahl(summe.kwh, 2);
+  document.getElementById("gKosten").textContent = euro.format(summe.kosten);
+}
+
+function fehler(text) { document.getElementById("fehler").textContent = text; }
+
+function blaettern(schritt) {
+  let m = auswahl.monat + schritt, j = auswahl.jahr;
+  if (m < 1) { m = 12; j--; }
+  if (m > 12) { m = 1; j++; }
+  auswahl = { monat: m, jahr: j };
+  zeichnen();
+}
+document.getElementById("zurueck").addEventListener("click", () => blaettern(-1));
+document.getElementById("vor").addEventListener("click", () => blaettern(1));
+document.getElementById("heute").addEventListener("click", () => {
+  auswahl = { monat: jetzt.getMonth() + 1, jahr: jetzt.getFullYear() };
+  zeichnen();
+});
+
+laden().catch(e => fehler("Server nicht erreichbar: " + e.message));
+</script>
+</body>
+</html>
